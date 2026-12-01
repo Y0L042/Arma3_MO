@@ -9,7 +9,7 @@ from PySide6.QtCore import QObject, QUrl, Signal
 from PySide6.QtGui import QAction, QDesktopServices, QKeySequence
 from PySide6.QtWidgets import QApplication, QFileDialog, QLabel, QMainWindow, QMessageBox, QTabWidget
 
-from .. import BACKUP_DIR, __version__
+from .. import __version__
 from ..launcher_data import ModCatalog
 from ..model import Library
 from ..sync import find_moved_local_mods, import_presets
@@ -40,6 +40,7 @@ class MainWindow(QMainWindow):
     def __init__(self, library_path: Path):
         super().__init__()
         self.library_path = Path(library_path)
+        self.backup_dir = self.library_path.parent / "backups"
         self.lib = Library.load(self.library_path)
         self.workshop = WorkshopCache.load(self.library_path.parent / "workshop_cache.json")
         self.catalog = self._load_catalog()
@@ -92,8 +93,8 @@ class MainWindow(QMainWindow):
             tip="Re-download names and type tags of all Workshop mods (tags are used by the Type filters)")
         tb.addSeparator()
         act("Launcher folder…", self.choose_launcher_dir)
-        act("Open backups", lambda: (BACKUP_DIR.mkdir(parents=True, exist_ok=True),
-                                     QDesktopServices.openUrl(QUrl.fromLocalFile(str(BACKUP_DIR)))))
+        act("Open backups", lambda: (self.backup_dir.mkdir(parents=True, exist_ok=True),
+                                     QDesktopServices.openUrl(QUrl.fromLocalFile(str(self.backup_dir)))))
 
     # --- shared state -----------------------------------------------------
     def all_known_mods(self) -> list[str]:

@@ -13,8 +13,8 @@ def make_launcher(tmp_path, known):
 
 
 def test_local_mod_id_matches_launcher_format():
-    assert local_mod_id("E:\\vlamf\\Documents\\Arma 3\\MyMods\\ScriptMenu\\@ScriptMenu") == \
-        "local:E:\\VLAMF\\DOCUMENTS\\ARMA 3\\MYMODS\\SCRIPTMENU\\@SCRIPTMENU\\"
+    assert local_mod_id("C:\\Users\\Player\\Documents\\Arma 3\\MyMods\\ScriptMenu\\@ScriptMenu") == \
+        "local:C:\\USERS\\PLAYER\\DOCUMENTS\\ARMA 3\\MYMODS\\SCRIPTMENU\\@SCRIPTMENU\\"
 
 
 def test_local_json_plain_paths_and_unknown_local_mods(tmp_path):

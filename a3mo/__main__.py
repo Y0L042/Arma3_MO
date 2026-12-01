@@ -5,13 +5,36 @@ import argparse
 import sys
 from pathlib import Path
 
-from . import BACKUP_DIR, LIBRARY_PATH
+from . import LIBRARY_PATH
 from .launcher_data import ModCatalog
 from .model import Library
 from .sync import apply_generate, find_moved_local_mods, import_presets, launcher_running, plan_generate
 
 
+def _attach_console() -> None:
+    """In a windowed build (or under pythonw) there is no stdout. When started from a terminal, write
+    to that terminal so the headless flags and --help still show their output; otherwise discard it."""
+    if sys.stdout is not None and sys.stderr is not None:
+        return
+    stream = None
+    if sys.platform == "win32":
+        try:
+            import ctypes
+            if ctypes.windll.kernel32.AttachConsole(-1):  # ATTACH_PARENT_PROCESS
+                stream = open("CONOUT$", "w", encoding="utf-8", errors="replace")
+        except (OSError, AttributeError):
+            stream = None
+    if stream is None:
+        import os
+        stream = open(os.devnull, "w", encoding="utf-8")
+    if sys.stdout is None:
+        sys.stdout = stream
+    if sys.stderr is None:
+        sys.stderr = stream
+
+
 def main(argv: list[str] | None = None) -> int:
+    _attach_console()
     ap = argparse.ArgumentParser(prog="a3mo", description="Arma 3 Mod Organizer")
     ap.add_argument("--library", type=Path, default=LIBRARY_PATH, help="library JSON path")
     ap.add_argument("--presets-dir", type=Path, help="override the launcher Presets folder")
@@ -49,7 +72,7 @@ def main(argv: list[str] | None = None) -> int:
         if not args.dry_run:
             if launcher_running():
                 print("Note: Arma 3 Launcher is running; restart it to see updated presets.")
-            backup = apply_generate(plan, presets_dir, BACKUP_DIR)
+            backup = apply_generate(plan, presets_dir, args.library.parent / "backups")
             print(f"Wrote {len(plan.to_write)} preset(s)" + (f"; backup in {backup}" if backup else ""))
     return 0
 

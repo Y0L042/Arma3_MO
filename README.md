@@ -11,8 +11,21 @@ composing them from reusable **mod sets**, so a change to a shared set reaches e
   first backs up the whole `Presets` folder to `data\backups\<timestamp>\`. Presets that no config manages
   and `arma3.defaultpreset2` are never modified.
 
+## Requirements
+Windows with the Arma 3 Launcher (Steam). Python 3.10+ is needed only to run from source.
+
+## Install
+- **Release:** download `Arma3ModOrganizer-<version>.zip` from the GitHub Releases page, extract it into a
+  folder you can write to (for example `Documents\Arma3ModOrganizer`, not `Program Files`), and run
+  `Arma3ModOrganizer.exe`. The app is portable: it keeps its data in a `data` folder next to the exe.
+  To update, replace the exe and keep the `data` folder.
+- **From source:** clone the repository and run `run.bat`. It creates `.venv` on first run. You can also run
+  `.venv\Scripts\python -m a3mo`. Data is kept in `data\` in the repository folder.
+
+The launcher's data is read from `%LOCALAPPDATA%\Arma 3 Launcher`. If yours is somewhere else, set it
+with **Launcher folder…** in the toolbar. Workshop and local mod folders are found from the launcher's data.
+
 ## Usage
-Run `run.bat` (it creates `.venv` on first run), or `.venv\Scripts\python -m a3mo`.
 
 1. On first start, import your existing launcher presets. Each one becomes a config.
 2. **Analysis → Suggest sets** proposes a `Core` set plus groups of mods shared by the same configs.
@@ -42,6 +55,17 @@ name and updates the library automatically; generate presets afterwards.
 Warnings (orange) mark mods that are not installed according to that data, local mod
 folders that don't exist, and mods missing a Workshop dependency. They never block generating.
 
-Headless: `python -m a3mo --import`, `python -m a3mo --generate [--dry-run] [--ignore-order] [--presets-dir DIR]`.
+Headless (also works with `Arma3ModOrganizer.exe`): `python -m a3mo --import`, `python -m a3mo --generate [--dry-run] [--ignore-order] [--presets-dir DIR]`.
 
-Data lives in `data\library.json`. Tests: `.venv\Scripts\python -m pytest`.
+Data lives in `data\library.json` (with `--library PATH`, the workshop cache and backups go next to that file).
+
+## Development
+```
+.venv\Scripts\python -m pip install -r requirements-dev.txt
+.venv\Scripts\python -m pytest
+.venv\Scripts\pyinstaller a3mo.spec      # builds dist\Arma3ModOrganizer.exe
+```
+The exe is windowed. When started from a terminal with the headless flags, it prints to that terminal.
+
+## License
+MIT, see [LICENSE](LICENSE).

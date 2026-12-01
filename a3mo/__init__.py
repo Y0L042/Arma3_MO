@@ -2,7 +2,7 @@
 import sys
 from pathlib import Path
 
-__version__ = "0.1.0"
+__version__ = "1.0.0"
 
 if getattr(sys, "frozen", False):
     APP_DIR = Path(sys.executable).parent
@@ -11,4 +11,3 @@ else:
 
 DATA_DIR = APP_DIR / "data"
 LIBRARY_PATH = DATA_DIR / "library.json"
-BACKUP_DIR = DATA_DIR / "backups"

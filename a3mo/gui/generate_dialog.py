@@ -7,7 +7,6 @@ from PySide6.QtWidgets import (
     QCheckBox, QDialog, QDialogButtonBox, QLabel, QMessageBox, QPushButton, QTreeWidget, QTreeWidgetItem, QVBoxLayout,
 )
 
-from .. import BACKUP_DIR
 from ..sync import GeneratePlan, apply_generate, launcher_running, plan_generate
 from .widgets import WARN_COLOR
 
@@ -96,7 +95,7 @@ class GenerateDialog(QDialog):
 
     def _apply(self) -> None:
         try:
-            backup = apply_generate(self.plan, self.presets_dir, BACKUP_DIR)
+            backup = apply_generate(self.plan, self.presets_dir, self.main.backup_dir)
         except OSError as e:
             QMessageBox.critical(self, "Generate", f"Failed to write presets:\n{e}")
             return
