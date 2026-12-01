@@ -17,6 +17,7 @@ from ..workshop import WorkshopCache, fetch_details
 from .analysis_tab import AnalysisTab
 from .configs_tab import ConfigsTab
 from .generate_dialog import GenerateDialog
+from .mods_tab import ModsTab
 from .sets_tab import SetsTab
 
 
@@ -52,11 +53,15 @@ class MainWindow(QMainWindow):
 
         self.configs_tab = ConfigsTab(self)
         self.sets_tab = SetsTab(self)
-        self.analysis_tab = AnalysisTab(self)
         self.tabs = QTabWidget()
         self.tabs.addTab(self.configs_tab, "Configs")
         self.tabs.addTab(self.sets_tab, "Mod Sets")
-        self.tabs.addTab(self.analysis_tab, "Analysis")
+        self.mods_tab = ModsTab(self)
+        self.tabs.addTab(self.mods_tab, "Mods")
+        # Analysis tab is hidden for now; the code is kept in analysis_tab.py.
+        # To re-enable, uncomment these two lines:
+        # self.analysis_tab = AnalysisTab(self)
+        # self.tabs.addTab(self.analysis_tab, "Analysis")
         self.tabs.currentChanged.connect(lambda _: self.reload_all())
         self.setCentralWidget(self.tabs)
         self._build_toolbar()
@@ -151,8 +156,6 @@ class MainWindow(QMainWindow):
         self.mark_dirty(reload=True)
         self.start_workshop_fetch()
         msg = f"Imported {len(names)} preset(s) from\n{presets}"
-        if names:
-            msg += "\n\nTip: Analysis → Suggest sets extracts the shared mods into reusable sets."
         QMessageBox.information(self, "Import presets", msg)
 
     def _load_catalog(self) -> ModCatalog:

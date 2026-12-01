@@ -47,8 +47,30 @@ def parse_mod_ids(text: str) -> list[str]:
     return out
 
 
+SIZE_ROLE = Qt.UserRole + 1
+
+
+def format_size(size: int | None) -> str:
+    """Bytes as e.g. "512 KB", "1.6 GB"; "" if unknown."""
+    if size is None:
+        return ""
+    value = float(size)
+    for unit in ("B", "KB", "MB"):
+        if value < 1024:
+            return f"{value:.0f} {unit}" if unit != "MB" else f"{value:.1f} {unit}"
+        value /= 1024
+    return f"{value:.2f} GB"
+
+
+class _SizeItem(QTableWidgetItem):
+    """Sorts by the byte count in SIZE_ROLE, not by the displayed text."""
+
+    def __lt__(self, other) -> bool:
+        return (self.data(SIZE_ROLE) or 0) < (other.data(SIZE_ROLE) or 0)
+
+
 class ModTable(QTableWidget):
-    """Read-only table of mods: [#] | Name | Status | [extra column] | [Tags] | ID.
+    """Read-only table of mods: [#] | Name | Status | [Size] | [extra columns] | [Tags] | ID.
 
     Emits ``activated`` (double-click / Enter), ``delete_pressed`` (Delete key) and
     ``dropped`` (ids dragged in from another ModTable). By default activating a row
@@ -62,6 +84,8 @@ class ModTable(QTableWidget):
 
     ``show_tags`` adds a column with the mod's Workshop type tags; ``set_tag_filter``
     shows only mods having any of the given tags (see ``TagFilterButton``).
+
+    ``show_size`` adds a "Size" column (sorted by bytes; unknown sizes sort first).
     """
 
     activated = Signal(list)
@@ -69,14 +93,17 @@ class ModTable(QTableWidget):
     dropped = Signal(list)
     reordered = Signal(list)
 
-    def __init__(self, extra_header: str | None = None, parent=None, open_on_activate: bool = True,
+    def __init__(self, extra_header: str | list[str] | None = None, parent=None, open_on_activate: bool = True,
                  drag: bool = False, accept_drops: bool = False, numbered: bool = False,
-                 reorderable: bool = False, show_tags: bool = False):
-        self.extra_header = extra_header
+                 reorderable: bool = False, show_tags: bool = False, show_size: bool = False):
+        # One extra column (str) or several (list); ``set_mods(extra=...)`` values match.
+        self.extra_headers = [extra_header] if isinstance(extra_header, str) else list(extra_header or [])
         self.show_tags = show_tags
+        self.show_size = show_size
         self.reorderable = reorderable
         self.numbered = numbered or reorderable
-        headers = (["#"] if self.numbered else []) + ["Name", "Status"] + ([extra_header] if extra_header else []) + \
+        headers = (["#"] if self.numbered else []) + ["Name", "Status"] + (["Size"] if show_size else []) + \
+            self.extra_headers + \
             (["Tags"] if show_tags else []) + ["ID"]
         self.col = {h: i for i, h in enumerate(headers)}
         super().__init__(0, len(headers), parent)
@@ -96,10 +123,12 @@ class ModTable(QTableWidget):
         # fixed, user-resizable width so they can't squeeze the name column.
         h.setSectionResizeMode(self.col["Name"], QHeaderView.Stretch)
         h.setSectionResizeMode(self.col["Status"], QHeaderView.ResizeToContents)
+        if show_size:
+            h.setSectionResizeMode(self.col["Size"], QHeaderView.ResizeToContents)
         if self.numbered:
             h.setSectionResizeMode(self.col["#"], QHeaderView.Fixed)
             self.setColumnWidth(self.col["#"], self.fontMetrics().horizontalAdvance("9999") + 26)
-        widths = {"ID": 150} | ({extra_header: 130} if extra_header else {}) | ({"Tags": 160} if show_tags else {})
+        widths = {"ID": 150} | {h: 130 for h in self.extra_headers} | ({"Tags": 160} if show_tags else {})
         for name, width in widths.items():
             h.setSectionResizeMode(self.col[name], QHeaderView.Interactive)
             self.setColumnWidth(self.col[name], width)
@@ -122,9 +151,10 @@ class ModTable(QTableWidget):
         self._filter = ""
         self._tags: set[str] = set()
 
-    def set_mods(self, ids: list[str], catalog: ModCatalog, extra: dict[str, str] | None = None,
+    def set_mods(self, ids: list[str], catalog: ModCatalog, extra: dict[str, str | tuple[str, ...]] | None = None,
                  warn: dict[str, str] | None = None) -> None:
-        """``warn`` maps mod id -> extra warning text appended to the status column."""
+        """``extra`` maps mod id -> extra column text (a tuple when there are several extra columns).
+        ``warn`` maps mod id -> extra warning text appended to the status column."""
         self._catalog = catalog
         self._ids = list(ids)
         selected = set(self.selected_ids())
@@ -136,17 +166,27 @@ class ModTable(QTableWidget):
             status = "OK" if info.installed else "Not installed"
             if warn and mid in warn:
                 status = warn[mid] if info.installed else f"{status}; {warn[mid]}"
-            extra_text = (extra or {}).get(mid, "")
+            extra_vals = (extra or {}).get(mid, ())
+            extra_vals = [extra_vals] if isinstance(extra_vals, str) else list(extra_vals)
+            extra_vals = (extra_vals + [""] * len(self.extra_headers))[:len(self.extra_headers)]
             tags_text = ", ".join(info.tags)
+            size = catalog.size(mid) if self.show_size else None
             cells = ([row + 1] if self.numbered else []) + [info.name, status] + \
-                ([extra_text] if self.extra_header else []) + ([tags_text] if self.show_tags else []) + [mid]
+                ([format_size(size)] if self.show_size else []) + extra_vals + ([tags_text] if self.show_tags else []) + [mid]
             bad = not info.installed or bool(warn and mid in warn)
-            tip = f"{info.name}\n{mid}\n{status}" + (f"\n{self.extra_header}: {extra_text}" if extra_text else "") \
+            tip = f"{info.name}\n{mid}\n{status}" + (f"\nSize: {format_size(size)}" if size is not None else "") \
+                + "".join(
+                f"\n{h}: {v}" for h, v in zip(self.extra_headers, extra_vals) if v) \
                 + (f"\nTags: {tags_text}" if tags_text else "")
             if self.reorderable:
                 tip += "\n\nDrag to reorder (Ctrl+Up/Down)"
             for col, value in enumerate(cells):
-                item = QTableWidgetItem()
+                if self.show_size and col == self.col["Size"]:
+                    item = _SizeItem()
+                    item.setData(SIZE_ROLE, -1 if size is None else size)
+                    item.setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
+                else:
+                    item = QTableWidgetItem()
                 item.setData(Qt.DisplayRole, value)  # ints sort numerically
                 item.setData(ID_ROLE, mid)
                 item.setToolTip(tip)
@@ -167,7 +207,7 @@ class ModTable(QTableWidget):
         for r in range(self.rowCount()):
             tags = self._catalog.tags(self.item(r, 0).data(ID_ROLE)) if self._catalog else []
             text_ok = not t or any(t in self.item(r, c).text().lower() for c in range(self.columnCount())
-                                   if c != self.col.get("#")) or any(t in g.lower() for g in tags)
+                                   if c not in (self.col.get("#"), self.col.get("Size"))) or any(t in g.lower() for g in tags)
             tag_ok = not self._tags or bool(self._tags & set(tags)) or (UNTAGGED in self._tags and not tags)
             self.setRowHidden(r, not (text_ok and tag_ok))
 

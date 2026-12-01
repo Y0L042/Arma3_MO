@@ -22,6 +22,19 @@ class ModInfo:
     author: str = ""
     dependencies: list[str] = field(default_factory=list)
     tags: list[str] = field(default_factory=list)  # Workshop type tags, see workshop.py
+    size: int | None = None  # bytes; None = not known yet (see ModCatalog.size)
+
+
+def folder_size(path: str) -> int:
+    """Total size in bytes of the files under ``path`` (0 if it can't be read)."""
+    total = 0
+    for root, _dirs, files in os.walk(path):
+        for f in files:
+            try:
+                total += os.path.getsize(os.path.join(root, f))
+            except OSError:
+                pass
+    return total
 
 
 def _load_json(path: Path) -> dict:
@@ -137,6 +150,8 @@ class ModCatalog:
                 url=e.get("Url") or "",
                 author=e.get("Author") or "",
                 dependencies=[f"steam:{d}" for d in e.get("SteamDependencies") or []],
+                # The launcher's own record of the mod's size on disk (matches the folder's size).
+                size=e.get("FileSystemSpaceRequired") or (e.get("StorageInfo") or {}).get("FileSystemSize"),
             )
         # The folders holding the launcher's Workshop mods (normally just <Arma 3>/!Workshop).
         scan_workshop_dirs({os.path.dirname(m.path.rstrip("\\/")) for m in mods.values()
@@ -187,6 +202,14 @@ class ModCatalog:
 
     def installed(self, mod_id: str) -> bool:
         return self.info(mod_id).installed
+
+    def size(self, mod_id: str) -> int | None:
+        """Size in bytes: the launcher's figure for Workshop mods; otherwise the installed folder is
+        measured once and cached. None if unknown (not installed and not listed by the launcher)."""
+        info = self.info(mod_id)
+        if info.size is None and info.installed and info.path:
+            info.size = folder_size(info.path)
+        return info.size
 
     def apply_workshop(self, titles: dict[str, str] | None = None, tags: dict[str, list[str]] | None = None) -> None:
         """Workshop details (see workshop.py). Titles name mods the launcher doesn't know (whose name
